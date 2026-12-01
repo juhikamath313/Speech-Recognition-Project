@@ -1,11 +1,13 @@
-import random
-from pathlib import Path
 import command_file
 import torch
 from command_cnn import CNNNetwork
-from command_train import AUDIO_DIR, ANNOTATIONS_FILE, SAMPLE_RATE, NUM_SAMPLES
 import torchaudio
-from command_dataset import CommandVoiceDataset
+import sounddevice as sd
+from scipy.io.wavfile import write
+
+
+SAMPLE_RATE = 16000  # Sample rate
+seconds = 1  # Duration of recording
 
 class_mapping = [
     "<unused>",
@@ -68,63 +70,62 @@ def predictSingle(model, input, target, class_mapping):
         expected = class_mapping[target]
     return predicted, expected
 
-if __name__ == "__main__":
-    #load back the model
+
+
+def inference(filePath):
     cnn = CNNNetwork()
     state_dict = torch.load("cnn.pth", map_location="cpu")
     cnn.load_state_dict(state_dict)
-    
-    #load CVD dataset
     if torch.cuda.is_available():
-            device = "cuda"
+                device = "cuda"
     elif torch.backends.mps.is_available():
         device = "mps"
     else:
         device = "cpu"
-    print(f"using {device}")
     cnn.to(device)
-        
     mel_spectrogram = torchaudio.transforms.MelSpectrogram(
-                sample_rate=SAMPLE_RATE,
-                n_fft=1024,
-                hop_length=512,
-                n_mels=64
-            )
-        
-    # cvd = CommandVoiceDataset(ANNOTATIONS_FILE, 
-    #                             AUDIO_DIR, 
-    #                             mel_spectrogram, 
-    #                             SAMPLE_RATE,
-    #                             NUM_SAMPLES,
-    #                             device)
-    
-    input_tensor = command_file.command_file("data_command/cat/0ac15fe9_nohash_0.wav")()
+                    sample_rate=SAMPLE_RATE,
+                    n_fft=1024,
+                    hop_length=512,
+                    n_mels=64
+                )
+    input_tensor = command_file.command_file(filePath)()
     # output = predictSingle(cnn,input_tensor,class_mapping)
     outputs = cnn(input_tensor)
     outputIndex = outputs[0].argmax(0)
     output = class_mapping[outputIndex]
     print(f"guessed {output}")
+    return output
     
-    # testing_list = Path(AUDIO_DIR, "testing_list.txt")
-    # test_paths = set(testing_list.read_text().splitlines())
-    # test_indices = [
-    #     index
-    #     for index, (subfolder, file_name) in enumerate(
-    #         zip(cvd.annotations["subfolder"], cvd.annotations["file_name"])
-    #     )
-    #     if Path(subfolder, file_name).as_posix() in test_paths
-    # ]
-    # if len(test_indices) < 4:
-    #     raise ValueError(f"Expected at least 4 test samples, found {len(test_indices)}")
+def liveInference():
+    print("recording")
+    audio_data = sd.rec(int(seconds * SAMPLE_RATE), samplerate=SAMPLE_RATE, channels=1, dtype='int16')
+    sd.wait()
+    print("done!")
+    write("output.wav", SAMPLE_RATE, audio_data)
+    cnn = CNNNetwork()
+    state_dict = torch.load("cnn.pth", map_location="cpu")
+    cnn.load_state_dict(state_dict)
+    if torch.cuda.is_available():
+                device = "cuda"
+    elif torch.backends.mps.is_available():
+        device = "mps"
+    else:
+        device = "cpu"
+    cnn.to(device)
+    mel_spectrogram = torchaudio.transforms.MelSpectrogram(
+                    sample_rate=SAMPLE_RATE,
+                    n_fft=1024,
+                    hop_length=512,
+                    n_mels=64
+                )
+    input_tensor = command_file.command_file("output.wav")()
+    # output = predictSingle(cnn,input_tensor,class_mapping)
+    outputs = cnn(input_tensor)
+    outputIndex = outputs[0].argmax(0)
+    output = class_mapping[outputIndex]
+    print(f"guessed {output}")
+    return output
 
-    # testNum = 10000
-    # correctNum=0
-    
-    # for index in random.sample(test_indices, k=testNum):
-    #     input, target = cvd[index]
-    #     input = input.unsqueeze(0)
-    #     predicted, expected = predict(cnn, input, target, class_mapping)
-    #     if predicted == expected:
-    #         correctNum+=1
-    #     # print(f"predicted: '{predicted}', expected: '{expected}'")
-    # print(f"There were {correctNum} correct inferences of {testNum}")
+if __name__ == "__main__":
+    liveInference()
