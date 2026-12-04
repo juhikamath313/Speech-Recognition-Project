@@ -2,10 +2,13 @@ import torch
 import torchaudio
 from pathlib import Path
 import importlib.util
-from executorch.exir import to_edge
+from executorch.exir import to_edge_transform_and_lower
 from executorch.backends.xnnpack.quantizer.xnnpack_quantizer import (
     XNNPACKQuantizer,
     get_symmetric_quantization_config,
+)
+from executorch.backends.xnnpack.partition.xnnpack_partitioner import (
+    XnnpackPartitioner,
 )
 from torchao.quantization.pt2e.quantize_pt2e import prepare_pt2e, convert_pt2e
 from torchao.quantization.pt2e import move_exported_model_to_eval
@@ -16,7 +19,7 @@ from command_train import ANNOTATIONS_FILE, AUDIO_DIR, SAMPLE_RATE, NUM_SAMPLES
 
 
 CHECKPOINT_PATH = "cnn.pth"
-OUTPUT_PATH = "cnn.pte"
+OUTPUT_PATH = "cnn1.pte"
 EXAMPLE_INPUT_SHAPE = (1, 1, 64, 32)
 CALIBRATION_SAMPLES = 100
 
@@ -101,10 +104,25 @@ def export_cnn(
             (example_input,),
             strict=False,
         )
-        # Portable (generic) ExecuTorch lowering avoids floating-point XNNPACK
-        # assumptions and is suitable for Cortex-M CMake builds.
-        edge_program = to_edge(quantized_exported_program)
-        executorch_program = edge_program.to_executorch()
+        quantization_node_count = sum(
+            1
+            for node in quantized_exported_program.graph_module.graph.nodes
+            if node.op == "call_function"
+            and "quantize" in str(node.target)
+        )
+        if quantization_node_count == 0:
+            raise RuntimeError(
+                "INT8 quantization verification failed: no quantize operators "
+                "were found in the exported graph"
+            )
+        print(
+            f"Verified INT8 quantized export: "
+            f"{quantization_node_count} quantization operators"
+        )
+        executorch_program = to_edge_transform_and_lower(
+            quantized_exported_program,
+            partitioner=[XnnpackPartitioner()],
+        ).to_executorch()
 
     executorch_program.save(output_path)
     print(f"Exported CNN to ExecuTorch model at {output_path}")

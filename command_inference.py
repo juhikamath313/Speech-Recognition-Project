@@ -49,7 +49,7 @@ class_mapping = [
     "_background_noise_"
 ]
 
-def predict(model, input, class_mapping):
+def predict(model, input):
     model.eval()
     with torch.no_grad():
         predictions = model(input)
