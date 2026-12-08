@@ -1,7 +1,7 @@
 from executorch.runtime import Runtime
-import command_file
-import torchaudio
+import command_exec_file
 import torch
+import RPi.GPIO as GPIO
 
 class_mapping = [
     "<unused>",
@@ -46,16 +46,9 @@ class_mapping = [
 def inference(filePath):
     # 1. Initialize runtime and load the .pte program
     runtime = Runtime.get()
-    program = runtime.load_program("cnn1.pte")
+    program = runtime.load_program("cnn_int4.pte")
     method = program.load_method("forward")
-
-    # 2. Create or preprocess your input tensor (matching exported shape & dtype)
-    # mel_spectrogram = torchaudio.transforms.MelSpectrogram(
-     #   sample_rate=SAMPLE_RATE,
-     #   n_fft=1024,
-     #   hop_length=512,
-     #   n_mels=64)
-    input_tensor = command_file.command_file(filePath)()
+    input_tensor = torch.from_numpy(command_exec_file.command_file(filePath)())
 
     # 3. Execute inference
     outputs = method.execute([input_tensor])
