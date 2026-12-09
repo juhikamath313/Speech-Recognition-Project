@@ -5,9 +5,50 @@
 #include <cmath>
 #include <thread>
 #include <chrono>
+#include <cstdio>
 #define FREQ 50000000 // clock frequency
 #define SAMPLING_FREQ 16000
 using namespace std;
+
+std::vector<std::string> class_mapping = {
+    "<unused>",
+    "backward",
+    "bed",
+    "bird",
+    "cat",
+    "dog",
+    "down",
+    "eight",
+    "five",
+    "follow",
+    "forward",
+    "four",
+    "go",
+    "happy",
+    "house",
+    "learn",
+    "left",
+    "marvin",
+    "nine",
+    "no",
+    "off",
+    "on",
+    "one",
+    "right",
+    "seven",
+    "sheila",
+    "six",
+    "stop",
+    "three",
+    "tree",
+    "two",
+    "up",
+    "visual",
+    "wow",
+    "yes",
+    "zero",
+    "_background_noise_"
+};
 
 struct Mic{
     float MicM[SAMPLING_FREQ];
@@ -45,16 +86,49 @@ int main(){
         RMS rms = maxRMS(mic.MicL, mic.MicR, mic.MicB, mic.MicF);
         if(rms.maxRMS>0.2){ // PICK RMS THRESHOLD HERE
             printWAV(rms.maxArr, writeindex);
-            sendInferenceSignal();
+            string command = getCommand(); //THIS IS THE INFERENCED COMMAND
         }
     }
 }
 
 int sendAndGetInferenceSignal(){
     //filetransfer.py
+    std::string scriptPath = "filetransfer.py";
+    std::string command = "python " + scriptPath;
+
+    // Executes the command and returns the script's exit code
+    int exitCode = std::system(command.c_str());
+
+    if (exitCode != 0) {
+        std::cerr << "Script failed with exit code: " << exitCode << std::endl;
+    }
+
     //triggerinference.py
+
+    scriptPath = "triggerinference.py";
+    command = "python " + scriptPath;
+
+    // Executes the command and returns the script's exit code
+    exitCode = std::system(command.c_str());
+
+    if (exitCode != 0) {
+        std::cerr << "Script failed with exit code: " << exitCode << std::endl;
+    }
+
+    //sleep
     std::this_thread::sleep_for(std::chrono::seconds(20)); // guess how long for inference
     //pullprediction.py
+    scriptPath = "pullprediction.py";
+    command = "python " + scriptPath;
+
+    // Executes the command and returns the script's exit code
+    exitCode = std::system(command.c_str());
+
+    if (exitCode != 0) {
+        std::cerr << "Script failed with exit code: " << exitCode << std::endl;
+    }
+
+    //read prediction.txt
     std::ifstream file("prediction.txt");
 
     // 2. Check if the file opened successfully
@@ -70,6 +144,10 @@ int sendAndGetInferenceSignal(){
     // 4. Close the file
     file.close();
     return num;
+}
+
+string getCommand(){
+    return class_mapping[sendAndGetInferenceSignal()];
 }
 
 void printWAV(float buffer[SAMPLING_FREQ], int writeindex){ // THIS FN WAS VIBECODED SO NEEDS TO BE CHECKED
