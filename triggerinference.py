@@ -40,6 +40,6 @@ def triggerinference(remote_user, remote_host, remote_path, password):
 triggerinference(
     remote_user="oceankamath",
     remote_host="raspberrypi.local",  # Or the USB gadget IP, e.g., "192.168.7.2"
-    remote_path="srp/command+exec_inference.py",
+    remote_path="srp/command_exec_inference.py",
     password="20070315"
 )

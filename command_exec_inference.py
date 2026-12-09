@@ -1,7 +1,7 @@
 from executorch.runtime import Runtime
 import command_exec_file
 import torch
-import RPi.GPIO as GPIO
+# import RPi.GPIO as GPIO
 
 class_mapping = [
     "<unused>",
@@ -59,6 +59,9 @@ def inference(filePath):
     confidence, predicted_class = torch.max(probabilities, dim=-1)
 
     print(f"Predicted Class: {class_mapping[predicted_class.item()]} (Confidence: {confidence.item():.2%})")
+    with open("prediction.txt", "w", encoding="utf-8") as file:
+        file.write(predicted_class.item())
+    
 
 if __name__ == "__main__":
-    inference("tests/test3.wav")
+    inference("tests/output.wav")

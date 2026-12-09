@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <fstream>
 #include <cmath>
+#include <thread>
+#include <chrono>
 #define FREQ 50000000 // clock frequency
 #define SAMPLING_FREQ 16000
 using namespace std;
@@ -48,8 +50,26 @@ int main(){
     }
 }
 
-void sendInferenceSignal(){
-    // IMPLEMENT
+int sendAndGetInferenceSignal(){
+    //filetransfer.py
+    //triggerinference.py
+    std::this_thread::sleep_for(std::chrono::seconds(20)); // guess how long for inference
+    //pullprediction.py
+    std::ifstream file("prediction.txt");
+
+    // 2. Check if the file opened successfully
+    if (!file.is_open()) {
+        std::cerr << "Error: Could not open file.\n";
+        return -1;
+    }
+
+    // 3. Read line by line
+    int num;
+    std::cout << num << '\n';
+
+    // 4. Close the file
+    file.close();
+    return num;
 }
 
 void printWAV(float buffer[SAMPLING_FREQ], int writeindex){ // THIS FN WAS VIBECODED SO NEEDS TO BE CHECKED
