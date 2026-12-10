@@ -1,4 +1,7 @@
 #include <iostream>
+#include <vector>
+#include <string>
+#include <cstdlib>
 #include <algorithm>
 #include <cstdint>
 #include <fstream>
@@ -50,6 +53,8 @@ std::vector<std::string> class_mapping = {
     "_background_noise_"
 };
 
+string getCommand();
+
 struct Mic{
     float MicM[SAMPLING_FREQ];
     float MicL[SAMPLING_FREQ];
@@ -66,8 +71,8 @@ struct RMS{
 void printWAV(float buffer[SAMPLING_FREQ], int writeindex);
 void sendInferenceSignal();
 Mic sample(Mic m, int writeindex, float inM, float inL, float inR, float inB, float inF);
-RMS maxRMS(float l[], float r[], float b[], float f[]);
-float computeRMS(float in[]);
+RMS maxRMS(const float l[], const float r[], const float b[], const float f[]);
+double computeRMS(const float in[]);
 
 Mic mic;
 
@@ -77,7 +82,7 @@ int main(){
     while(1){
         counter++;
         if(counter%3125==0){
-            writeindex = (writeindex+1)%(FREQ/SAMPLING_FREQ);
+            writeindex = (writeindex+1)%SAMPLING_FREQ;
             mic = sample(mic, writeindex, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f); //IMPLEMENT ADC INPUT HERE. MAKE SURE SAMPLE RANGE IS -1.0f <-> 1.0f
         }
         if(counter%FREQ==0){
@@ -138,7 +143,11 @@ int sendAndGetInferenceSignal(){
     }
 
     // 3. Read line by line
-    int num;
+    int num = -1;
+    if (!(file >> num)) {
+        std::cerr << "Error: Could not read prediction from file.\n";
+        return -1;
+    }
     std::cout << num << '\n';
 
     // 4. Close the file
@@ -147,7 +156,11 @@ int sendAndGetInferenceSignal(){
 }
 
 string getCommand(){
-    return class_mapping[sendAndGetInferenceSignal()];
+    int idx = sendAndGetInferenceSignal();
+    if (idx < 0 || idx >= (int)class_mapping.size()) {
+        return "<error>";
+    }
+    return class_mapping[idx];
 }
 
 void printWAV(float buffer[SAMPLING_FREQ], int writeindex){ // THIS FN WAS VIBECODED SO NEEDS TO BE CHECKED
@@ -219,7 +232,7 @@ RMS maxRMS(const float l[], const float r[], const float b[], const float f[]){
     out.rmsR = computeRMS(r);
     out.rmsF = computeRMS(f);
     out.rmsB = computeRMS(b);
-    float maxRMS = max({out.rmsL, out.rmsR, out.rmsF, out.rmsB});
+    double maxRMS = max({out.rmsL, out.rmsR, out.rmsF, out.rmsB});
     out.maxRMS = maxRMS;
     if(maxRMS==out.rmsL){
         std::copy(l, l + SAMPLING_FREQ, out.maxArr);
@@ -233,12 +246,12 @@ RMS maxRMS(const float l[], const float r[], const float b[], const float f[]){
     return out;
 }
 
-float computeRMS(const float in[]) {
+double computeRMS(const float in[]) {
     double sum = 0.0;
 
     for (int i = 0; i < SAMPLING_FREQ; ++i) {
         sum += in[i] * in[i];
     }
 
-    return static_cast<float>(std::sqrt(sum / SAMPLING_FREQ));
+    return std::sqrt(sum / SAMPLING_FREQ);
 }
